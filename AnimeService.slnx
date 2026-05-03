@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="AnimeService.Core/AnimeService.Core.csproj" />
+  <Project Path="AnimeService.Infrastructure/AnimeService.Infrastructure.csproj" />
+  <Project Path="AnimeService.Web/AnimeService.Web.csproj" />
+</Solution>
