@@ -1,13 +1,183 @@
 @page "/admin/genres"
 @layout Layout.AdminLayout
 @attribute [Authorize(Roles = "Administrator")]
+@inject AnimeService.Core.Interfaces.IGenreService GenreService
 
 <PageTitle>Управление жанрами</PageTitle>
 
 <h3 class="mb-4">Управление жанрами</h3>
 
-<div class="card">
+<div class="card mb-4">
+    <div class="card-header">Добавить жанр</div>
     <div class="card-body">
-        <p class="text-muted">Здесь будет таблица жанров с возможностью добавления, переименования и удаления.</p>
+        <EditForm Model="_newGenre" OnValidSubmit="CreateGenre" FormName="createGenre">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="input-group">
+                <InputText class="form-control" @bind-Value="_newGenre.Name" placeholder="Название жанра" />
+                <button type="submit" class="btn btn-primary" disabled="@_isProcessing">Добавить</button>
+            </div>
+            <ValidationMessage For="() => _newGenre.Name" class="text-danger" />
+        </EditForm>
     </div>
 </div>
+
+@if (!string.IsNullOrEmpty(_message))
+{
+    <div class="alert @(_isError ? "alert-danger" : "alert-success") alert-dismissible fade show" role="alert">
+        @_message
+        <button type="button" class="btn-close" @onclick="() => _message = null"></button>
+    </div>
+}
+
+<div class="card">
+    <div class="card-header">Список жанров</div>
+    <div class="card-body">
+        @if (_genres == null)
+        {
+            <p>Загрузка...</p>
+        }
+        else if (!_genres.Any())
+        {
+            <p class="text-muted">Жанры пока не добавлены.</p>
+        }
+        else
+        {
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Название</th>
+                        <th style="width: 200px;">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var genre in _genres)
+                    {
+                        <tr>
+                            <td>@genre.Id</td>
+                            @if (_editingId == genre.Id)
+                            {
+                                <td>
+                                    <input class="form-control form-control-sm" @bind="_editName" />
+                                </td>
+                                <td>
+                                    <button class="btn btn-success btn-sm me-1" @onclick="SaveEdit" disabled="@_isProcessing">Сохранить</button>
+                                    <button class="btn btn-secondary btn-sm" @onclick="CancelEdit">Отмена</button>
+                                </td>
+                            }
+                            else
+                            {
+                                <td>@genre.Name</td>
+                                <td>
+                                    <button class="btn btn-warning btn-sm me-1" @onclick="() => StartEdit(genre)">Переименовать</button>
+                                    <button class="btn btn-danger btn-sm" @onclick="() => DeleteGenre(genre.Id)" disabled="@_isProcessing">Удалить</button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+@code {
+    private List<AnimeService.Core.Entities.Genre>? _genres;
+    private NewGenreModel _newGenre = new();
+    private int? _editingId;
+    private string _editName = string.Empty;
+    private string? _message;
+    private bool _isError;
+    private bool _isProcessing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadGenres();
+    }
+
+    private async Task LoadGenres()
+    {
+        var list = await GenreService.GetAllAsync();
+        _genres = list.ToList();
+    }
+
+    private async Task CreateGenre()
+    {
+        _isProcessing = true;
+        var (success, error) = await GenreService.CreateAsync(_newGenre.Name);
+        _isProcessing = false;
+
+        if (success)
+        {
+            _newGenre = new NewGenreModel();
+            _message = "Жанр добавлен.";
+            _isError = false;
+            await LoadGenres();
+        }
+        else
+        {
+            _message = error;
+            _isError = true;
+        }
+    }
+
+    private void StartEdit(AnimeService.Core.Entities.Genre genre)
+    {
+        _editingId = genre.Id;
+        _editName = genre.Name;
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _editName = string.Empty;
+    }
+
+    private async Task SaveEdit()
+    {
+        if (!_editingId.HasValue) return;
+        _isProcessing = true;
+        var (success, error) = await GenreService.RenameAsync(_editingId.Value, _editName);
+        _isProcessing = false;
+
+        if (success)
+        {
+            _editingId = null;
+            _message = "Жанр переименован.";
+            _isError = false;
+            await LoadGenres();
+        }
+        else
+        {
+            _message = error;
+            _isError = true;
+        }
+    }
+
+    private async Task DeleteGenre(int id)
+    {
+        _isProcessing = true;
+        var (success, error) = await GenreService.DeleteAsync(id);
+        _isProcessing = false;
+
+        if (success)
+        {
+            _message = "Жанр удалён.";
+            _isError = false;
+            await LoadGenres();
+        }
+        else
+        {
+            _message = error;
+            _isError = true;
+        }
+    }
+
+    public class NewGenreModel
+    {
+        [Required(ErrorMessage = "Введите название жанра.")]
+        [StringLength(64, ErrorMessage = "Название не должно превышать 64 символа.")]
+        public string Name { get; set; } = string.Empty;
+    }
+}

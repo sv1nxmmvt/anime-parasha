@@ -1,0 +1,329 @@
+@page "/admin/titles/{Id:int}/episodes"
+@page "/admin/titles/{Id:int}/seasons/{SeasonId:int}/episodes"
+@layout Layout.AdminLayout
+@attribute [Authorize(Roles = "Administrator")]
+@inject AnimeService.Core.Interfaces.IAnimeTitleService AnimeTitleService
+@inject AnimeService.Core.Interfaces.IEpisodeService EpisodeService
+@inject IWebHostEnvironment Env
+@inject NavigationManager NavigationManager
+
+<PageTitle>Эпизоды — @(_title?.Title ?? "Тайтл")</PageTitle>
+
+@if (_title == null)
+{
+    <p>Загрузка...</p>
+}
+else
+{
+    <h3 class="mb-2">@_title.Title</h3>
+    <p class="text-muted mb-4">
+        @if (SeasonId > 0 && _season != null)
+        {
+            <span>Сезон @_season.Number — @(_season.Name ?? "Без названия")</span>
+        }
+        else
+        {
+            <span>Управление эпизодами</span>
+        }
+    </p>
+
+    <div class="mb-3">
+        <button class="btn btn-secondary btn-sm" @onclick="GoBack">Назад</button>
+        <button class="btn btn-primary btn-sm ms-2" @onclick="ShowCreateForm">Добавить эпизод</button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success") alert-dismissible fade show" role="alert">
+            @_message
+            <button type="button" class="btn-close" @onclick="() => _message = null"></button>
+        </div>
+    }
+
+    @if (_showForm)
+    {
+        <div class="card mb-4">
+            <div class="card-header">@(_editingId.HasValue ? "Редактировать эпизод" : "Новый эпизод")</div>
+            <div class="card-body">
+                <EditForm Model="_formModel" OnValidSubmit="SaveEpisode" FormName="episodeForm">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Номер (опционально)</label>
+                            <InputNumber class="form-control" @bind-Value="_formModel.Number" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Название (опционально)</label>
+                            <InputText class="form-control" @bind-Value="_formModel.Name" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Видеофайл @(SeasonId == 0 ? "(только при создании)" : "")</label>
+                        <InputFile class="form-control" OnChange="LoadVideo" accept="video/mp4,video/webm" />
+                        <small class="text-muted">Поддерживаются MP4, WebM. Максимум 2 ГБ.</small>
+                    </div>
+                    <button type="submit" class="btn btn-success" disabled="@_isProcessing">Сохранить</button>
+                    <button type="button" class="btn btn-secondary" @onclick="HideForm">Отмена</button>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-header">Эпизоды</div>
+        <div class="card-body">
+            @if (_episodes == null)
+            {
+                <p>Загрузка...</p>
+            }
+            else if (!_episodes.Any())
+            {
+                <p class="text-muted">Эпизоды пока не добавлены.</p>
+            }
+            else
+            {
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Номер</th>
+                            <th>Название</th>
+                            <th>Длительность</th>
+                            <th style="width: 160px;">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ep in _episodes)
+                        {
+                            <tr>
+                                <td>@(epNumberDisplay(ep))</td>
+                                <td>@(ep.Name ?? "—")</td>
+                                <td>@FormatDuration(ep.Duration)</td>
+                                <td>
+                                    <button class="btn btn-warning btn-sm me-1" @onclick="() => EditEpisode(ep)">Изменить</button>
+                                    <button class="btn btn-danger btn-sm" @onclick="() => DeleteEpisode(ep.Id)" disabled="@_isProcessing">Удалить</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [Parameter] public int SeasonId { get; set; }
+
+    private AnimeService.Core.Entities.AnimeTitle? _title;
+    private AnimeService.Core.Entities.Season? _season;
+    private List<AnimeService.Core.Entities.Episode>? _episodes;
+    private bool _showForm;
+    private int? _editingId;
+    private EpisodeFormModel _formModel = new();
+    private IBrowserFile? _videoFile;
+    private string? _message;
+    private bool _isError;
+    private bool _isProcessing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _title = await AnimeTitleService.GetByIdWithGenresAndSeasonsAsync(Id);
+        if (SeasonId > 0)
+        {
+            _season = _title?.Seasons.FirstOrDefault(s => s.Id == SeasonId);
+        }
+
+        if (SeasonId > 0)
+        {
+            var list = await EpisodeService.GetBySeasonIdAsync(SeasonId);
+            _episodes = list.ToList();
+        }
+        else
+        {
+            var list = await EpisodeService.GetByTitleIdAsync(Id);
+            _episodes = list.Where(e => e.SeasonId == null).ToList();
+        }
+    }
+
+    private void GoBack()
+    {
+        if (SeasonId > 0)
+        {
+            NavigationManager.NavigateTo($"/admin/titles/{Id}/seasons");
+        }
+        else
+        {
+            NavigationManager.NavigateTo("/admin/titles");
+        }
+    }
+
+    private string epNumberDisplay(AnimeService.Core.Entities.Episode ep)
+    {
+        if (ep.Number.HasValue) return ep.Number.Value.ToString();
+        return "—";
+    }
+
+    private string FormatDuration(int seconds)
+    {
+        if (seconds <= 0) return "—";
+        var ts = TimeSpan.FromSeconds(seconds);
+        return ts.TotalHours >= 1 ? $"{ts.Hours}:{ts.Minutes:D2}:{ts.Seconds:D2}" : $"{ts.Minutes}:{ts.Seconds:D2}";
+    }
+
+    private void ShowCreateForm()
+    {
+        _editingId = null;
+        _formModel = new EpisodeFormModel();
+        _videoFile = null;
+        _showForm = true;
+    }
+
+    private void HideForm()
+    {
+        _showForm = false;
+        _editingId = null;
+        _videoFile = null;
+    }
+
+    private void EditEpisode(AnimeService.Core.Entities.Episode ep)
+    {
+        _editingId = ep.Id;
+        _formModel = new EpisodeFormModel
+        {
+            Number = ep.Number,
+            Name = ep.Name
+        };
+        _videoFile = null;
+        _showForm = true;
+    }
+
+    private void LoadVideo(InputFileChangeEventArgs e)
+    {
+        _videoFile = e.File;
+    }
+
+    private async Task<string?> SaveVideoFile()
+    {
+        if (_videoFile == null) return null;
+
+        var allowedTypes = new[] { "video/mp4", "video/webm" };
+        if (!allowedTypes.Contains(_videoFile.ContentType))
+            throw new InvalidOperationException("Недопустимый формат файла. Разрешены только MP4 и WebM.");
+
+        var mediaDir = Path.Combine(Env.ContentRootPath, "media", "videos");
+        if (!Directory.Exists(mediaDir))
+            Directory.CreateDirectory(mediaDir);
+
+        var ext = _videoFile.ContentType == "video/webm" ? ".webm" : ".mp4";
+        var fileName = $"{Guid.NewGuid()}{ext}";
+        var path = Path.Combine(mediaDir, fileName);
+
+        await using var stream = _videoFile.OpenReadStream(maxAllowedSize: 2L * 1024 * 1024 * 1024);
+        await using var fs = new FileStream(path, FileMode.Create);
+        await stream.CopyToAsync(fs);
+
+        return Path.Combine("media", "videos", fileName);
+    }
+
+    private async Task SaveEpisode()
+    {
+        _isProcessing = true;
+
+        if (_editingId.HasValue)
+        {
+            var (success, error) = await EpisodeService.UpdateAsync(_editingId.Value, _formModel.Number, _formModel.Name);
+            _isProcessing = false;
+            if (success)
+            {
+                _message = "Эпизод обновлён.";
+                _isError = false;
+                HideForm();
+                await LoadData();
+            }
+            else
+            {
+                _message = error;
+                _isError = true;
+            }
+        }
+        else
+        {
+            if (_videoFile == null)
+            {
+                _message = "Выберите видеофайл.";
+                _isError = true;
+                _isProcessing = false;
+                return;
+            }
+
+            try
+            {
+                var videoPath = await SaveVideoFile();
+                var (success, error) = await EpisodeService.CreateAsync(Id, SeasonId > 0 ? SeasonId : null, _formModel.Number, _formModel.Name, videoPath!, 0);
+                _isProcessing = false;
+                if (success)
+                {
+                    _message = "Эпизод добавлен.";
+                    _isError = false;
+                    HideForm();
+                    await LoadData();
+                }
+                else
+                {
+                    _message = error;
+                    _isError = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                _isProcessing = false;
+                _message = $"Ошибка загрузки: {ex.Message}";
+                _isError = true;
+            }
+        }
+    }
+
+    private async Task DeleteEpisode(int episodeId)
+    {
+        var ep = _episodes?.FirstOrDefault(e => e.Id == episodeId);
+        _isProcessing = true;
+        var (success, error) = await EpisodeService.DeleteAsync(episodeId);
+        _isProcessing = false;
+
+        if (success)
+        {
+            if (ep != null && !string.IsNullOrEmpty(ep.VideoPath))
+            {
+                try
+                {
+                    var path = Path.IsPathRooted(ep.VideoPath) ? ep.VideoPath : Path.Combine(Env.ContentRootPath, ep.VideoPath);
+                    if (System.IO.File.Exists(path))
+                        System.IO.File.Delete(path);
+                }
+                catch { /* игнорируем ошибки удаления файла */ }
+            }
+            _message = "Эпизод удалён.";
+            _isError = false;
+            await LoadData();
+        }
+        else
+        {
+            _message = error;
+            _isError = true;
+        }
+    }
+
+    public class EpisodeFormModel
+    {
+        public int? Number { get; set; }
+        [StringLength(256, ErrorMessage = "Максимум 256 символов.")]
+        public string? Name { get; set; }
+    }
+}

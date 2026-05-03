@@ -10,6 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+builder.Services.AddControllers();
+
 // DbContext
 builder.Services.AddDbContext<AnimeDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -28,6 +30,12 @@ builder.Services.AddIdentity<AppUser, IdentityRole>(options =>
 
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
+
+// Application services
+builder.Services.AddScoped<AnimeService.Core.Interfaces.IGenreService, AnimeService.Infrastructure.Services.GenreService>();
+builder.Services.AddScoped<AnimeService.Core.Interfaces.IAnimeTitleService, AnimeService.Infrastructure.Services.AnimeTitleService>();
+builder.Services.AddScoped<AnimeService.Core.Interfaces.ISeasonService, AnimeService.Infrastructure.Services.SeasonService>();
+builder.Services.AddScoped<AnimeService.Core.Interfaces.IEpisodeService, AnimeService.Infrastructure.Services.EpisodeService>();
 
 var app = builder.Build();
 
@@ -56,5 +64,7 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+app.MapControllers();
 
 app.Run();

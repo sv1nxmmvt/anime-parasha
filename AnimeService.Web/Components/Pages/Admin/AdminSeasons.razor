@@ -1,0 +1,225 @@
+@page "/admin/titles/{Id:int}/seasons"
+@layout Layout.AdminLayout
+@attribute [Authorize(Roles = "Administrator")]
+@inject AnimeService.Core.Interfaces.IAnimeTitleService AnimeTitleService
+@inject AnimeService.Core.Interfaces.ISeasonService SeasonService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Сезоны — @(_title?.Title ?? "Тайтл")</PageTitle>
+
+@if (_title == null)
+{
+    <p>Загрузка...</p>
+}
+else if (_title.Type != AnimeService.Core.Enums.AnimeTitleType.Series)
+{
+    <div class="alert alert-warning">Этот тайтл является фильмом, управление сезонами недоступно.</div>
+    <button class="btn btn-secondary" @onclick="GoBack">Назад к тайтлам</button>
+}
+else
+{
+    <h3 class="mb-2">@_title.Title</h3>
+    <p class="text-muted mb-4">Управление сезонами</p>
+
+    <div class="mb-3">
+        <button class="btn btn-secondary btn-sm" @onclick="GoBack">Назад к тайтлам</button>
+        <button class="btn btn-primary btn-sm ms-2" @onclick="ShowCreateForm">Добавить сезон</button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success") alert-dismissible fade show" role="alert">
+            @_message
+            <button type="button" class="btn-close" @onclick="() => _message = null"></button>
+        </div>
+    }
+
+    @if (_showForm)
+    {
+        <div class="card mb-4">
+            <div class="card-header">@(_editingId.HasValue ? "Редактировать сезон" : "Новый сезон")</div>
+            <div class="card-body">
+                <EditForm Model="_formModel" OnValidSubmit="SaveSeason" FormName="seasonForm">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Номер сезона</label>
+                            <InputNumber class="form-control" @bind-Value="_formModel.Number" />
+                            <ValidationMessage For="() => _formModel.Number" class="text-danger" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Название (опционально)</label>
+                            <InputText class="form-control" @bind-Value="_formModel.Name" />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-success" disabled="@_isProcessing">Сохранить</button>
+                    <button type="button" class="btn btn-secondary" @onclick="HideForm">Отмена</button>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-header">Сезоны</div>
+        <div class="card-body">
+            @if (_seasons == null)
+            {
+                <p>Загрузка...</p>
+            }
+            else if (!_seasons.Any())
+            {
+                <p class="text-muted">Сезоны пока не добавлены.</p>
+            }
+            else
+            {
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Номер</th>
+                            <th>Название</th>
+                            <th>Эпизодов</th>
+                            <th style="width: 240px;">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var season in _seasons)
+                        {
+                            <tr>
+                                <td>@season.Number</td>
+                                <td>@(season.Name ?? "—")</td>
+                                <td>@season.Episodes.Count</td>
+                                <td>
+                                    <button class="btn btn-info btn-sm me-1" @onclick="() => ManageEpisodes(season)">Эпизоды</button>
+                                    <button class="btn btn-warning btn-sm me-1" @onclick="() => EditSeason(season)">Изменить</button>
+                                    <button class="btn btn-danger btn-sm" @onclick="() => DeleteSeason(season.Id)" disabled="@_isProcessing">Удалить</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private AnimeService.Core.Entities.AnimeTitle? _title;
+    private List<AnimeService.Core.Entities.Season>? _seasons;
+    private bool _showForm;
+    private int? _editingId;
+    private SeasonFormModel _formModel = new();
+    private string? _message;
+    private bool _isError;
+    private bool _isProcessing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _title = await AnimeTitleService.GetByIdAsync(Id);
+        if (_title != null && _title.Type == AnimeService.Core.Enums.AnimeTitleType.Series)
+        {
+            var list = await SeasonService.GetByTitleIdAsync(Id);
+            _seasons = list.ToList();
+        }
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/admin/titles");
+    }
+
+    private void ShowCreateForm()
+    {
+        _editingId = null;
+        _formModel = new SeasonFormModel();
+        _showForm = true;
+    }
+
+    private void HideForm()
+    {
+        _showForm = false;
+        _editingId = null;
+    }
+
+    private void EditSeason(AnimeService.Core.Entities.Season season)
+    {
+        _editingId = season.Id;
+        _formModel = new SeasonFormModel
+        {
+            Number = season.Number,
+            Name = season.Name
+        };
+        _showForm = true;
+    }
+
+    private void ManageEpisodes(AnimeService.Core.Entities.Season season)
+    {
+        NavigationManager.NavigateTo($"/admin/titles/{Id}/seasons/{season.Id}/episodes");
+    }
+
+    private async Task SaveSeason()
+    {
+        _isProcessing = true;
+        (bool Success, string Error) result;
+
+        if (_editingId.HasValue)
+        {
+            result = await SeasonService.UpdateAsync(_editingId.Value, _formModel.Number, _formModel.Name);
+        }
+        else
+        {
+            result = await SeasonService.CreateAsync(Id, _formModel.Number, _formModel.Name);
+        }
+
+        _isProcessing = false;
+
+        if (result.Success)
+        {
+            _message = _editingId.HasValue ? "Сезон обновлён." : "Сезон добавлен.";
+            _isError = false;
+            HideForm();
+            await LoadData();
+        }
+        else
+        {
+            _message = result.Error;
+            _isError = true;
+        }
+    }
+
+    private async Task DeleteSeason(int seasonId)
+    {
+        _isProcessing = true;
+        var (success, error) = await SeasonService.DeleteAsync(seasonId);
+        _isProcessing = false;
+
+        if (success)
+        {
+            _message = "Сезон удалён.";
+            _isError = false;
+            await LoadData();
+        }
+        else
+        {
+            _message = error;
+            _isError = true;
+        }
+    }
+
+    public class SeasonFormModel
+    {
+        [Required(ErrorMessage = "Введите номер сезона.")]
+        [Range(1, 100, ErrorMessage = "Номер от 1 до 100.")]
+        public int Number { get; set; } = 1;
+
+        [StringLength(128, ErrorMessage = "Максимум 128 символов.")]
+        public string? Name { get; set; }
+    }
+}
