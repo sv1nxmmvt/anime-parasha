@@ -1,9 +1,48 @@
 @page "/account/likes"
 @attribute [Authorize]
+@using AnimeService.Core.Interfaces
+@using AnimeService.Core.Entities
+@using Microsoft.AspNetCore.Components.Authorization
+@inject ILikeService LikeService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Понравившиеся</PageTitle>
 
 <div class="container mt-4">
     <h3>Понравившиеся тайтлы</h3>
-    <p class="text-muted">Здесь будет список лайкнутых аниме.</p>
+
+    @if (likedTitles == null)
+    {
+        <p class="text-muted">Загрузка...</p>
+    }
+    else if (likedTitles.Count == 0)
+    {
+        <div class="alert alert-info">Вы ещё не лайкнули ни одного тайтла. <a href="/catalog">Перейти в каталог</a></div>
+    }
+    else
+    {
+        <div class="row row-cols-2 row-cols-md-4 row-cols-lg-6 g-3">
+            @foreach (var title in likedTitles)
+            {
+                <div class="col">
+                    <AnimeCard Title="title" />
+                </div>
+            }
+        </div>
+    }
 </div>
+
+@code {
+    private IReadOnlyList<AnimeTitle>? likedTitles;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var userId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (!string.IsNullOrEmpty(userId))
+        {
+            likedTitles = await LikeService.GetLikedTitlesAsync(userId);
+        }
+    }
+}

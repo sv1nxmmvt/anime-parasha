@@ -5,6 +5,8 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @inject IAnimeTitleService AnimeTitleService
 @inject ICommentService CommentService
+@inject ILikeService LikeService
+@inject IWatchHistoryService WatchHistoryService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager NavigationManager
 
@@ -41,9 +43,17 @@
                         @(title.Type == AnimeTitleType.Movie ? "Фильм" : "Сериал")
                     </span>
                     <span class="badge bg-secondary">@title.ReleaseYear</span>
-                    <span class="badge bg-warning text-dark">
-                        <i class="bi bi-heart-fill"></i> @likesCount лайков
-                    </span>
+                    <button class="btn btn-sm @(!isAuthenticated ? "btn-outline-warning" : (isLiked ? "btn-danger" : "btn-outline-danger"))" @onclick="ToggleLike" disabled="@(!isAuthenticated || isLikeLoading)">
+                        @if (isLikeLoading)
+                        {
+                            <span class="spinner-border spinner-border-sm"></span>
+                        }
+                        else
+                        {
+                            <i class="bi @(isLiked ? "bi-heart-fill" : "bi-heart")"></i>
+                        }
+                        @likesCount
+                    </button>
                 </div>
                 <div class="mb-3">
                     @foreach (var genre in title.Genres)
@@ -87,6 +97,7 @@
                                 <div class="list-group list-group-flush">
                                     @foreach (var episode in season.Episodes.OrderBy(e => e.Number))
                                     {
+                                        var status = GetEpisodeStatus(episode);
                                         <a href="/watch/@episode.Id" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                                             <span>
                                                 @if (episode.Number.HasValue)
@@ -98,8 +109,21 @@
                                                     <span class="ms-2">@episode.Name</span>
                                                 }
                                             </span>
-                                            <span class="badge bg-primary rounded-pill">
-                                                <i class="bi bi-play-fill"></i>
+                                            <span class="d-flex align-items-center gap-2">
+                                                @if (isAuthenticated && status != "none")
+                                                {
+                                                    @if (status == "watched")
+                                                    {
+                                                        <span class="badge bg-success"><i class="bi bi-check-lg"></i></span>
+                                                    }
+                                                    else if (status == "progress")
+                                                    {
+                                                        <span class="badge bg-info"><i class="bi bi-play-fill"></i></span>
+                                                    }
+                                                }
+                                                <span class="badge bg-primary rounded-pill">
+                                                    <i class="bi bi-play-fill"></i>
+                                                </span>
                                             </span>
                                         </a>
                                     }
@@ -180,12 +204,21 @@
     private AnimeTitle? title;
     private IReadOnlyList<Comment>? comments;
     private int likesCount = 0;
+    private bool isLiked = false;
+    private bool isLikeLoading = false;
+    private bool isAuthenticated = false;
+    private string? currentUserId;
     private string newCommentText = string.Empty;
     private string? commentError;
     private bool isSubmittingComment = false;
+    private Dictionary<int, WatchHistory> episodeProgress = new();
 
     protected override async Task OnInitializedAsync()
     {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        isAuthenticated = authState.User.Identity?.IsAuthenticated ?? false;
+        currentUserId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
         await LoadTitle();
     }
 
@@ -196,7 +229,43 @@
         {
             likesCount = await AnimeTitleService.GetLikesCountAsync(Id);
             comments = await CommentService.GetByTitleIdAsync(Id);
+
+            if (isAuthenticated && !string.IsNullOrEmpty(currentUserId))
+            {
+                isLiked = await LikeService.IsLikedAsync(Id, currentUserId);
+                var history = await WatchHistoryService.GetHistoryByTitleAsync(currentUserId, Id);
+                episodeProgress = history.ToDictionary(h => h.EpisodeId);
+            }
         }
+    }
+
+    private async Task ToggleLike()
+    {
+        if (!isAuthenticated || string.IsNullOrEmpty(currentUserId))
+            return;
+
+        isLikeLoading = true;
+        var result = await LikeService.ToggleLikeAsync(Id, currentUserId);
+        if (result.Success)
+        {
+            isLiked = result.IsLiked;
+            likesCount = await AnimeTitleService.GetLikesCountAsync(Id);
+        }
+        isLikeLoading = false;
+    }
+
+    private string GetEpisodeStatus(Episode episode)
+    {
+        if (!episodeProgress.TryGetValue(episode.Id, out var history))
+            return "none";
+
+        if (episode.Duration > 0 && history.ProgressSeconds >= episode.Duration * 0.9)
+            return "watched";
+
+        if (history.ProgressSeconds > 5)
+            return "progress";
+
+        return "none";
     }
 
     private string GetPageTitle()

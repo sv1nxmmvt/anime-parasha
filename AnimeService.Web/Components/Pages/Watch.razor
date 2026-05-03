@@ -2,8 +2,13 @@
 @using AnimeService.Core.Interfaces
 @using AnimeService.Core.Entities
 @using AnimeService.Core.Enums
+@using Microsoft.AspNetCore.Components.Authorization
 @inject IEpisodeService EpisodeService
+@inject IWatchHistoryService WatchHistoryService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IJSRuntime JSRuntime
 @inject NavigationManager NavigationManager
+@implements IDisposable
 
 <PageTitle>Просмотр — @GetPageTitle()</PageTitle>
 
@@ -15,7 +20,7 @@
     else
     {
         <div class="ratio ratio-16x9 mb-3">
-            <video controls autoplay>
+            <video @ref="videoElement" id="player" controls autoplay>
                 <source src="/api/video/@episode.Id" type="video/mp4" />
                 Ваш браузер не поддерживает видео.
             </video>
@@ -72,10 +77,38 @@
     private Episode? episode;
     private Episode? previousEpisode;
     private Episode? nextEpisode;
+    private ElementReference videoElement;
+    private string? currentUserId;
+    private System.Timers.Timer? progressTimer;
+    private bool isAuthenticated = false;
 
     protected override async Task OnInitializedAsync()
     {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        isAuthenticated = authState.User.Identity?.IsAuthenticated ?? false;
+        currentUserId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
         await LoadEpisode();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && isAuthenticated && episode != null)
+        {
+            var savedProgress = await WatchHistoryService.GetProgressAsync(currentUserId!, episode.Id);
+            if (savedProgress > 0)
+            {
+                await JSRuntime.InvokeVoidAsync("eval", $"document.getElementById('player').currentTime = {savedProgress};");
+            }
+
+            progressTimer = new System.Timers.Timer(10000);
+            progressTimer.Elapsed += async (_, _) =>
+            {
+                await InvokeAsync(async () => await SaveProgress());
+            };
+            progressTimer.AutoReset = true;
+            progressTimer.Start();
+        }
     }
 
     private async Task LoadEpisode()
@@ -91,6 +124,22 @@
         nextEpisode = await EpisodeService.GetNextAsync(EpisodeId);
     }
 
+    private async Task SaveProgress()
+    {
+        if (episode == null || string.IsNullOrEmpty(currentUserId))
+            return;
+
+        try
+        {
+            var currentTime = await JSRuntime.InvokeAsync<double>("eval", "document.getElementById('player').currentTime");
+            await WatchHistoryService.SaveProgressAsync(currentUserId, episode.Id, (int)currentTime);
+        }
+        catch
+        {
+            // Ignore JS interop errors if page is navigating away
+        }
+    }
+
     private string GetPageTitle()
     {
         if (episode == null)
@@ -103,5 +152,11 @@
         if (!string.IsNullOrEmpty(episode.Name))
             parts.Add(episode.Name);
         return string.Join(" — ", parts);
+    }
+
+    public void Dispose()
+    {
+        progressTimer?.Stop();
+        progressTimer?.Dispose();
     }
 }

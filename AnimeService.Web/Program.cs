@@ -37,6 +37,8 @@ builder.Services.AddScoped<AnimeService.Core.Interfaces.IAnimeTitleService, Anim
 builder.Services.AddScoped<AnimeService.Core.Interfaces.ISeasonService, AnimeService.Infrastructure.Services.SeasonService>();
 builder.Services.AddScoped<AnimeService.Core.Interfaces.IEpisodeService, AnimeService.Infrastructure.Services.EpisodeService>();
 builder.Services.AddScoped<AnimeService.Core.Interfaces.ICommentService, AnimeService.Infrastructure.Services.CommentService>();
+builder.Services.AddScoped<AnimeService.Core.Interfaces.ILikeService, AnimeService.Infrastructure.Services.LikeService>();
+builder.Services.AddScoped<AnimeService.Core.Interfaces.IWatchHistoryService, AnimeService.Infrastructure.Services.WatchHistoryService>();
 
 var app = builder.Build();
 

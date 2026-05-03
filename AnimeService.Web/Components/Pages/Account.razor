@@ -1,9 +1,182 @@
 @page "/account"
 @attribute [Authorize]
+@using AnimeService.Core.Interfaces
+@using AnimeService.Core.Entities
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<AppUser> UserManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
 
 <PageTitle>Личный кабинет</PageTitle>
 
 <div class="container mt-4">
     <h3>Личный кабинет</h3>
-    <p class="text-muted">Здесь будет информация об аккаунте и настройки.</p>
+
+    @if (user == null)
+    {
+        <p class="text-muted">Загрузка...</p>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body text-center">
+                        @if (!string.IsNullOrEmpty(user.AvatarPath))
+                        {
+                            <img src="@user.AvatarPath" class="rounded-circle mb-3" style="width: 120px; height: 120px; object-fit: cover;" alt="Аватар" />
+                        }
+                        else
+                        {
+                            <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 120px; height: 120px; font-size: 48px;">
+                                @(user.DisplayName.Length > 0 ? user.DisplayName[0] : '?')
+                            </div>
+                        }
+                        <h5>@user.DisplayName</h5>
+                        <p class="text-muted mb-1">@user.Email</p>
+                        <small class="text-muted">Зарегистрирован: @user.RegisteredAt.ToLocalTime().ToString("dd.MM.yyyy")</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">Редактировать профиль</div>
+                    <div class="card-body">
+                        @if (!string.IsNullOrEmpty(successMessage))
+                        {
+                            <div class="alert alert-success">@successMessage</div>
+                        }
+                        @if (!string.IsNullOrEmpty(errorMessage))
+                        {
+                            <div class="alert alert-danger">@errorMessage</div>
+                        }
+
+                        <div class="mb-3">
+                            <label class="form-label">Отображаемое имя</label>
+                            <input type="text" class="form-control" @bind="displayName" />
+                        </div>
+                        <button class="btn btn-primary" @onclick="SaveDisplayName" disabled="@isSaving">
+                            @if (isSaving)
+                            {
+                                <span class="spinner-border spinner-border-sm"></span>
+                            }
+                            Сохранить имя
+                        </button>
+
+                        <hr />
+
+                        <div class="mb-3">
+                            <label class="form-label">Аватар</label>
+                            <InputFile OnChange="LoadAvatar" class="form-control" accept="image/*" />
+                        </div>
+                        <button class="btn btn-primary" @onclick="SaveAvatar" disabled="@isSavingAvatar || avatarFile == null">
+                            @if (isSavingAvatar)
+                            {
+                                <span class="spinner-border spinner-border-sm"></span>
+                            }
+                            Загрузить аватар
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 </div>
+
+@code {
+    private AppUser? user;
+    private string? currentUserId;
+    private string displayName = string.Empty;
+    private string? successMessage;
+    private string? errorMessage;
+    private bool isSaving = false;
+    private bool isSavingAvatar = false;
+    private IBrowserFile? avatarFile;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        currentUserId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (!string.IsNullOrEmpty(currentUserId))
+        {
+            user = await UserManager.FindByIdAsync(currentUserId);
+            if (user != null)
+            {
+                displayName = user.DisplayName;
+            }
+        }
+    }
+
+    private async Task SaveDisplayName()
+    {
+        if (user == null || string.IsNullOrWhiteSpace(displayName))
+            return;
+
+        isSaving = true;
+        successMessage = null;
+        errorMessage = null;
+
+        user.DisplayName = displayName.Trim();
+        var result = await UserManager.UpdateAsync(user);
+
+        if (result.Succeeded)
+        {
+            successMessage = "Имя успешно обновлено.";
+        }
+        else
+        {
+            errorMessage = string.Join(" ", result.Errors.Select(e => e.Description));
+        }
+
+        isSaving = false;
+    }
+
+    private void LoadAvatar(InputFileChangeEventArgs e)
+    {
+        avatarFile = e.File;
+    }
+
+    private async Task SaveAvatar()
+    {
+        if (user == null || avatarFile == null)
+            return;
+
+        isSavingAvatar = true;
+        successMessage = null;
+        errorMessage = null;
+
+        try
+        {
+            var uploadsDir = Path.Combine("wwwroot", "uploads", "avatars");
+            Directory.CreateDirectory(uploadsDir);
+
+            var ext = Path.GetExtension(avatarFile.Name);
+            var fileName = $"{Guid.NewGuid()}{ext}";
+            var filePath = Path.Combine(uploadsDir, fileName);
+
+            await using var stream = avatarFile.OpenReadStream(maxAllowedSize: 2 * 1024 * 1024);
+            await using var fileStream = new FileStream(filePath, FileMode.Create);
+            await stream.CopyToAsync(fileStream);
+
+            user.AvatarPath = $"/uploads/avatars/{fileName}";
+            var result = await UserManager.UpdateAsync(user);
+
+            if (result.Succeeded)
+            {
+                successMessage = "Аватар успешно обновлён.";
+                avatarFile = null;
+            }
+            else
+            {
+                errorMessage = string.Join(" ", result.Errors.Select(e => e.Description));
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ошибка загрузки: {ex.Message}";
+        }
+
+        isSavingAvatar = false;
+    }
+}
