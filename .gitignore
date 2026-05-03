@@ -393,3 +393,4 @@ FodyWeavers.xsd
 # Project-specific files
 task.txt
 road_map.txt
+AnimeService.Web/media/
