@@ -108,6 +108,43 @@ public class AnimeTitleService : IAnimeTitleService
         return await _context.Likes.CountAsync(l => l.AnimeTitleId == id);
     }
 
+    public async Task<IReadOnlyList<AnimeTitle>> SearchByNameAsync(string query, int limit)
+    {
+        if (string.IsNullOrWhiteSpace(query) || query.Length < 2)
+            return new List<AnimeTitle>();
+
+        var pattern = $"%{query.Trim()}%";
+
+        return await _context.AnimeTitles
+            .Include(t => t.Genres)
+            .Where(t => EF.Functions.ILike(t.Title, pattern) || EF.Functions.ILike(t.TitleOriginal ?? "", pattern))
+            .OrderBy(t => t.Title)
+            .Take(limit)
+            .ToListAsync();
+    }
+
+    public async Task<(IReadOnlyList<AnimeTitle> Items, int TotalCount)> SearchByNamePagedAsync(string query, int page, int pageSize)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return (new List<AnimeTitle>(), 0);
+
+        var pattern = $"%{query.Trim()}%";
+
+        var q = _context.AnimeTitles
+            .Include(t => t.Genres)
+            .Where(t => EF.Functions.ILike(t.Title, pattern) || EF.Functions.ILike(t.TitleOriginal ?? "", pattern));
+
+        var totalCount = await q.CountAsync();
+
+        var items = await q
+            .OrderBy(t => t.Title)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, totalCount);
+    }
+
     public async Task<(bool Success, string Error, int? Id)> CreateAsync(string title, string? titleOriginal, string description, AnimeTitleType type, int releaseYear, List<int> genreIds, string? posterPath)
     {
         if (string.IsNullOrWhiteSpace(title))

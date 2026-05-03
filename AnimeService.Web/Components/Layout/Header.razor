@@ -16,11 +16,7 @@
                 </li>
             </ul>
             <div class="d-flex align-items-center gap-2">
-                <form class="d-flex" @onsubmit="HandleSearch">
-                    <input class="form-control form-control-sm me-2" type="search" placeholder="Поиск..."
-                           @bind="searchQuery" style="width: 200px;" />
-                    <button class="btn btn-outline-light btn-sm" type="submit">Найти</button>
-                </form>
+                <SearchBox />
 
                 <AuthorizeView>
                     <Authorized>
@@ -53,15 +49,3 @@
         </div>
     </div>
 </nav>
-
-@code {
-    private string searchQuery = string.Empty;
-
-    private void HandleSearch()
-    {
-        if (!string.IsNullOrWhiteSpace(searchQuery))
-        {
-            NavigationManager.NavigateTo($"/search?q={Uri.EscapeDataString(searchQuery.Trim())}");
-        }
-    }
-}

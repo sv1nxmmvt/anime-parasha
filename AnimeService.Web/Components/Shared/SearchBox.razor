@@ -1,0 +1,99 @@
+@using AnimeService.Core.Interfaces
+@using AnimeService.Core.Entities
+@inject IAnimeTitleService AnimeTitleService
+@inject NavigationManager NavigationManager
+
+<div class="position-relative" style="width: 260px;">
+    <div class="input-group input-group-sm">
+        <input class="form-control" type="search" placeholder="Поиск..."
+               value="@searchQuery" @oninput="OnSearchInput" @onkeydown="HandleKeyDown"
+               @onfocus="() => { if (suggestions.Any()) showSuggestions = true; }" />
+        <button class="btn btn-outline-light" type="button" @onclick="ExecuteSearch">
+            <i class="bi bi-search"></i>
+        </button>
+    </div>
+
+    @if (showSuggestions && suggestions.Any())
+    {
+        <div class="dropdown-menu show w-100 shadow" style="position: absolute; top: 100%; left: 0; z-index: 1050; max-height: 360px; overflow-y: auto;">
+            @foreach (var title in suggestions)
+            {
+                <button type="button" class="dropdown-item d-flex align-items-center gap-2 py-2" @onclick="() => SelectSuggestion(title)">
+                    @if (!string.IsNullOrEmpty(title.PosterPath))
+                    {
+                        <img src="@title.PosterPath" alt="" style="width: 36px; height: 48px; object-fit: cover; border-radius: 3px;" />
+                    }
+                    else
+                    {
+                        <div style="width: 36px; height: 48px; background: #6c757d; border-radius: 3px;"></div>
+                    }
+                    <div class="text-start overflow-hidden">
+                        <div class="text-truncate fw-semibold" style="max-width: 180px;">@title.Title</div>
+                        <div class="small text-muted">
+                            @(title.Type == AnimeService.Core.Enums.AnimeTitleType.Movie ? "Фильм" : "Сериал") &bull; @title.ReleaseYear
+                        </div>
+                    </div>
+                </button>
+            }
+            <div class="dropdown-divider"></div>
+            <button type="button" class="dropdown-item text-center text-primary small" @onclick="ExecuteSearch">
+                Все результаты
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    private string searchQuery = string.Empty;
+    private List<AnimeTitle> suggestions = new();
+    private bool showSuggestions = false;
+    private CancellationTokenSource? cts;
+
+    private void HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            showSuggestions = false;
+            ExecuteSearch();
+        }
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        searchQuery = e.Value?.ToString() ?? string.Empty;
+
+        cts?.Cancel();
+        cts = new CancellationTokenSource();
+
+        if (searchQuery.Trim().Length < 2)
+        {
+            suggestions.Clear();
+            showSuggestions = false;
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(300, cts.Token);
+            suggestions = (await AnimeTitleService.SearchByNameAsync(searchQuery.Trim(), 8)).ToList();
+            showSuggestions = suggestions.Any();
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    private void ExecuteSearch()
+    {
+        showSuggestions = false;
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            NavigationManager.NavigateTo($"/search?q={Uri.EscapeDataString(searchQuery.Trim())}");
+        }
+    }
+
+    private void SelectSuggestion(AnimeTitle title)
+    {
+        showSuggestions = false;
+        searchQuery = title.Title;
+        NavigationManager.NavigateTo($"/anime/{title.Id}");
+    }
+}

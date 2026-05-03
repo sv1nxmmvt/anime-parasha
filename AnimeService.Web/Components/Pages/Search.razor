@@ -1,9 +1,14 @@
 @page "/search"
+@using AnimeService.Core.Interfaces
+@using AnimeService.Core.Entities
+@inject IAnimeTitleService AnimeTitleService
+@inject NavigationManager NavigationManager
 
 <PageTitle>Поиск</PageTitle>
 
 <div class="container mt-4">
     <h3>Результаты поиска</h3>
+
     @if (!string.IsNullOrWhiteSpace(Query))
     {
         <p class="text-muted">По запросу: <strong>@Query</strong></p>
@@ -12,10 +17,90 @@
     {
         <p class="text-muted">Введите поисковый запрос.</p>
     }
-    <p>Здесь будут результаты поиска.</p>
+
+    @if (titles == null)
+    {
+        <p class="text-muted">Загрузка...</p>
+    }
+    else if (titles.Count == 0 && !string.IsNullOrWhiteSpace(Query))
+    {
+        <p class="text-muted">Ничего не найдено.</p>
+    }
+    else if (titles.Count > 0)
+    {
+        <div class="row row-cols-2 row-cols-md-4 row-cols-lg-5 g-3 mb-4">
+            @foreach (var title in titles)
+            {
+                <div class="col">
+                    <AnimeCard Title="@title" />
+                </div>
+            }
+        </div>
+
+        @if (totalPages > 1)
+        {
+            <nav aria-label="Page navigation">
+                <ul class="pagination justify-content-center">
+                    <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                        <button class="page-link" @onclick="() => GoToPage(currentPage - 1)">Назад</button>
+                    </li>
+                    @for (int i = 1; i <= totalPages; i++)
+                    {
+                        var pageNum = i;
+                        <li class="page-item @(pageNum == currentPage ? "active" : "")">
+                            <button class="page-link" @onclick="() => GoToPage(pageNum)">@pageNum</button>
+                        </li>
+                    }
+                    <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                        <button class="page-link" @onclick="() => GoToPage(currentPage + 1)">Вперед</button>
+                    </li>
+                </ul>
+            </nav>
+        }
+    }
 </div>
 
 @code {
+    private const int PageSize = 20;
+
     [SupplyParameterFromQuery(Name = "q")]
     public string? Query { get; set; }
+
+    private IReadOnlyList<AnimeTitle>? titles;
+    private int currentPage = 1;
+    private int totalCount = 0;
+    private int totalPages => (int)Math.Ceiling((double)totalCount / PageSize);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadResults();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        currentPage = 1;
+        await LoadResults();
+    }
+
+    private async Task LoadResults()
+    {
+        if (string.IsNullOrWhiteSpace(Query))
+        {
+            titles = new List<AnimeTitle>();
+            totalCount = 0;
+            return;
+        }
+
+        var result = await AnimeTitleService.SearchByNamePagedAsync(Query.Trim(), currentPage, PageSize);
+        titles = result.Items;
+        totalCount = result.TotalCount;
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page > totalPages)
+            return;
+        currentPage = page;
+        await LoadResults();
+    }
 }

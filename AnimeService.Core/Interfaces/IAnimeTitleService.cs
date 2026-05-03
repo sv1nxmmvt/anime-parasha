@@ -14,6 +14,8 @@ public interface IAnimeTitleService
     Task<IReadOnlyList<AnimeTitle>> GetMostLikedAsync(int count);
     Task<IReadOnlyList<AnimeTitle>> GetByGenreAsync(int genreId, int count);
     Task<int> GetLikesCountAsync(int id);
+    Task<IReadOnlyList<AnimeTitle>> SearchByNameAsync(string query, int limit);
+    Task<(IReadOnlyList<AnimeTitle> Items, int TotalCount)> SearchByNamePagedAsync(string query, int page, int pageSize);
     Task<(bool Success, string Error, int? Id)> CreateAsync(string title, string? titleOriginal, string description, AnimeTitleType type, int releaseYear, List<int> genreIds, string? posterPath);
     Task<(bool Success, string Error)> UpdateAsync(int id, string title, string? titleOriginal, string description, AnimeTitleType type, int releaseYear, List<int> genreIds, string? posterPath);
     Task<(bool Success, string Error)> DeleteAsync(int id);
