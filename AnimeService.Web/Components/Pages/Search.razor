@@ -4,5 +4,18 @@
 
 <div class="container mt-4">
     <h3>Результаты поиска</h3>
-    <p class="text-muted">Здесь будут результаты поиска.</p>
+    @if (!string.IsNullOrWhiteSpace(Query))
+    {
+        <p class="text-muted">По запросу: <strong>@Query</strong></p>
+    }
+    else
+    {
+        <p class="text-muted">Введите поисковый запрос.</p>
+    }
+    <p>Здесь будут результаты поиска.</p>
 </div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Query { get; set; }
+}

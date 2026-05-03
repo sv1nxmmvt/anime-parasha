@@ -1,0 +1,13 @@
+@page "/admin/users"
+@layout Layout.AdminLayout
+@attribute [Authorize(Roles = "Administrator")]
+
+<PageTitle>Управление пользователями</PageTitle>
+
+<h3 class="mb-4">Управление пользователями</h3>
+
+<div class="card">
+    <div class="card-body">
+        <p class="text-muted">Здесь будет таблица пользователей с возможностью назначения ролей и блокировки.</p>
+    </div>
+</div>

@@ -1,0 +1,46 @@
+@page "/admin"
+@layout Layout.AdminLayout
+@attribute [Authorize(Roles = "Administrator")]
+
+<PageTitle>Админ-панель</PageTitle>
+
+<h3 class="mb-4">Дашборд</h3>
+
+<div class="row g-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <h5 class="card-title">Тайтлы</h5>
+                <p class="card-text display-6">-</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <h5 class="card-title">Эпизоды</h5>
+                <p class="card-text display-6">-</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <h5 class="card-title">Пользователи</h5>
+                <p class="card-text display-6">-</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <h5 class="card-title">Просмотры (7 дней)</h5>
+                <p class="card-text display-6">-</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-5">
+    <p class="text-muted">Здесь будет статистика и графики.</p>
+</div>

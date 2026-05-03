@@ -34,6 +34,12 @@
                                 <li><a class="dropdown-item" href="/account/history">История</a></li>
                                 <li><a class="dropdown-item" href="/account/likes">Лайки</a></li>
                                 <li><hr class="dropdown-divider"></li>
+                                <AuthorizeView Roles="Administrator">
+                                    <Authorized Context="adminContext">
+                                        <li><a class="dropdown-item" href="/admin">Админ-панель</a></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                    </Authorized>
+                                </AuthorizeView>
                                 <li><a class="dropdown-item" href="/identity/logout">Выйти</a></li>
                             </ul>
                         </div>

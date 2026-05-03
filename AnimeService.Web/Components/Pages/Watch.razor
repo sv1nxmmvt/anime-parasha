@@ -1,0 +1,14 @@
+@page "/watch/{episodeId:int}"
+
+<PageTitle>Просмотр</PageTitle>
+
+<div class="container mt-4">
+    <h3>Страница просмотра</h3>
+    <p class="text-muted">ID эпизода: @EpisodeId</p>
+    <p>Здесь будет видеоплеер, навигация по эпизодам и информация о текущей серии.</p>
+</div>
+
+@code {
+    [Parameter]
+    public int EpisodeId { get; set; }
+}

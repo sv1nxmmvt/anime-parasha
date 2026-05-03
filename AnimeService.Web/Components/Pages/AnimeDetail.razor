@@ -1,0 +1,14 @@
+@page "/anime/{id:int}"
+
+<PageTitle>Тайтл</PageTitle>
+
+<div class="container mt-4">
+    <h3>Страница тайтла</h3>
+    <p class="text-muted">ID тайтла: @Id</p>
+    <p>Здесь будет информация об аниме, сезоны, эпизоды, комментарии и лайки.</p>
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+}

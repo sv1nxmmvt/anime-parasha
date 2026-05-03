@@ -1,0 +1,41 @@
+@inherits LayoutComponentBase
+
+<div class="d-flex flex-column min-vh-100">
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/admin">AnimeService Admin</a>
+            <a class="btn btn-outline-light btn-sm" href="/">На сайт</a>
+        </div>
+    </nav>
+
+    <div class="d-flex flex-grow-1">
+        <aside class="bg-light border-end p-3" style="width: 260px; min-height: calc(100vh - 56px);">
+            <ul class="nav nav-pills flex-column">
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="/admin" Match="NavLinkMatch.All">
+                        <span class="bi bi-speedometer2 me-2"></span>Дашборд
+                    </NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="/admin/titles">
+                        <span class="bi bi-collection me-2"></span>Тайтлы
+                    </NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="/admin/genres">
+                        <span class="bi bi-tags me-2"></span>Жанры
+                    </NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="/admin/users">
+                        <span class="bi bi-people me-2"></span>Пользователи
+                    </NavLink>
+                </li>
+            </ul>
+        </aside>
+
+        <main class="flex-grow-1 p-4">
+            @Body
+        </main>
+    </div>
+</div>
