@@ -2,6 +2,7 @@
 @page "/admin/titles/{Id:int}/seasons/{SeasonId:int}/episodes"
 @layout Layout.AdminLayout
 @attribute [Authorize(Roles = "Administrator")]
+@rendermode InteractiveServer
 @inject AnimeService.Core.Interfaces.IAnimeTitleService AnimeTitleService
 @inject AnimeService.Core.Interfaces.IEpisodeService EpisodeService
 @inject IWebHostEnvironment Env
@@ -60,8 +61,8 @@ else
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Видеофайл @(SeasonId == 0 ? "(только при создании)" : "")</label>
-                        <InputFile class="form-control" OnChange="LoadVideo" accept="video/mp4,video/webm" />
-                        <small class="text-muted">Поддерживаются MP4, WebM. Максимум 2 ГБ.</small>
+                        <InputFile class="form-control" OnChange="LoadVideo" accept=".mp4,.webm,.mkv,.avi,.mov" />
+                        <small class="text-muted">Поддерживаются MP4, WebM, MKV, AVI, MOV. Максимум 2 ГБ.</small>
                     </div>
                     <button type="submit" class="btn btn-success" disabled="@_isProcessing">Сохранить</button>
                     <button type="button" class="btn btn-secondary" @onclick="HideForm">Отмена</button>
@@ -213,15 +214,24 @@ else
     {
         if (_videoFile == null) return null;
 
-        var allowedTypes = new[] { "video/mp4", "video/webm" };
-        if (!allowedTypes.Contains(_videoFile.ContentType))
-            throw new InvalidOperationException("Недопустимый формат файла. Разрешены только MP4 и WebM.");
+        var allowedMimeTypes = new[]
+        {
+            "video/mp4", "video/webm", "video/mpeg",
+            "video/x-matroska", "application/octet-stream",
+            "video/avi", "video/x-msvideo", "video/quicktime"
+        };
+
+        var allowedExtensions = new[] { ".mp4", ".webm", ".mkv", ".avi", ".mov" };
+
+        var ext = Path.GetExtension(_videoFile.Name).ToLowerInvariant();
+
+        if (!allowedMimeTypes.Contains(_videoFile.ContentType) && !allowedExtensions.Contains(ext))
+            throw new InvalidOperationException("Недопустимый формат файла. Разрешены только MP4, WebM, MKV, AVI, MOV.");
 
         var mediaDir = Path.Combine(Env.ContentRootPath, "media", "videos");
         if (!Directory.Exists(mediaDir))
             Directory.CreateDirectory(mediaDir);
 
-        var ext = _videoFile.ContentType == "video/webm" ? ".webm" : ".mp4";
         var fileName = $"{Guid.NewGuid()}{ext}";
         var path = Path.Combine(mediaDir, fileName);
 

@@ -33,6 +33,7 @@ public class AnimeTitleService : IAnimeTitleService
     public async Task<AnimeTitle?> GetByIdWithGenresAndSeasonsAsync(int id)
     {
         return await _context.AnimeTitles
+            .AsSplitQuery()
             .Include(t => t.Genres)
             .Include(t => t.Seasons)
             .ThenInclude(s => s.Episodes)
@@ -43,6 +44,7 @@ public class AnimeTitleService : IAnimeTitleService
     public async Task<AnimeTitle?> GetByIdWithDetailsAsync(int id)
     {
         return await _context.AnimeTitles
+            .AsSplitQuery()
             .Include(t => t.Genres)
             .Include(t => t.Seasons)
             .ThenInclude(s => s.Episodes)

@@ -1,6 +1,7 @@
 @page "/admin"
 @layout Layout.AdminLayout
 @attribute [Authorize(Roles = "Administrator")]
+@rendermode InteractiveServer
 @inject AnimeService.Core.Interfaces.IAdminService AdminService
 
 <PageTitle>Админ-панель</PageTitle>

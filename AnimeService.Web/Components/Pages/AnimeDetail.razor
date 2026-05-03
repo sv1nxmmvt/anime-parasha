@@ -3,6 +3,7 @@
 @using AnimeService.Core.Entities
 @using AnimeService.Core.Enums
 @using Microsoft.AspNetCore.Components.Authorization
+@rendermode InteractiveServer
 @inject IAnimeTitleService AnimeTitleService
 @inject ICommentService CommentService
 @inject ILikeService LikeService
@@ -56,14 +57,14 @@
                     </button>
                 </div>
                 <div class="mb-3">
-                    @foreach (var genre in title.Genres)
+                    @foreach (var genre in title.Genres ?? new List<AnimeService.Core.Entities.Genre>())
                     {
                         <span class="badge bg-light text-dark border me-1">@genre.Name</span>
                     }
                 </div>
                 <p>@title.Description</p>
 
-                @if (title.Type == AnimeTitleType.Movie && title.Episodes.Count > 0)
+                @if (title.Type == AnimeTitleType.Movie && title.Episodes?.Count > 0)
                 {
                     var movieEpisode = title.Episodes.First();
                     <a href="/watch/@movieEpisode.Id" class="btn btn-primary btn-lg">
@@ -73,7 +74,7 @@
             </div>
         </div>
 
-        @if (title.Type == AnimeTitleType.Series && title.Seasons.Count > 0)
+        @if (title.Type == AnimeTitleType.Series && title.Seasons?.Count > 0)
         {
             <div class="mt-4">
                 <h4>Сезоны</h4>
@@ -88,14 +89,14 @@
                             }
                         </div>
                         <div class="card-body">
-                            @if (season.Episodes.Count == 0)
+                            @if (season.Episodes?.Count == 0)
                             {
                                 <p class="text-muted mb-0">Нет эпизодов.</p>
                             }
                             else
                             {
                                 <div class="list-group list-group-flush">
-                                    @foreach (var episode in season.Episodes.OrderBy(e => e.Number))
+                                    @foreach (var episode in season.Episodes!.OrderBy(e => e.Number))
                                     {
                                         var status = GetEpisodeStatus(episode);
                                         <a href="/watch/@episode.Id" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">

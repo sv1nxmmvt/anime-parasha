@@ -1,6 +1,7 @@
 @page "/admin/genres"
 @layout Layout.AdminLayout
 @attribute [Authorize(Roles = "Administrator")]
+@rendermode InteractiveServer
 @inject AnimeService.Core.Interfaces.IGenreService GenreService
 
 <PageTitle>Управление жанрами</PageTitle>
