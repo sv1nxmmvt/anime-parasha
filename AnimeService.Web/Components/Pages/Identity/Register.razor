@@ -1,0 +1,103 @@
+@page "/identity/register"
+@rendermode InteractiveServer
+
+@inject UserManager<AnimeService.Core.Entities.AppUser> UserManager
+@inject SignInManager<AnimeService.Core.Entities.AppUser> SignInManager
+@inject NavigationManager NavigationManager
+
+<PageTitle>Регистрация</PageTitle>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-4">
+            <h3 class="mb-4">Регистрация</h3>
+            <EditForm Model="Input" OnValidSubmit="HandleRegister" FormName="registerForm">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="form-floating mb-3">
+                    <InputText @bind-Value="Input.DisplayName" class="form-control" id="displayName" placeholder="Имя" />
+                    <label for="displayName">Отображаемое имя</label>
+                    <ValidationMessage For="() => Input.DisplayName" class="text-danger" />
+                </div>
+
+                <div class="form-floating mb-3">
+                    <InputText @bind-Value="Input.Email" class="form-control" id="email" placeholder="name@example.com" />
+                    <label for="email">Email</label>
+                    <ValidationMessage For="() => Input.Email" class="text-danger" />
+                </div>
+
+                <div class="form-floating mb-3">
+                    <InputText type="password" @bind-Value="Input.Password" class="form-control" id="password" placeholder="password" />
+                    <label for="password">Пароль</label>
+                    <ValidationMessage For="() => Input.Password" class="text-danger" />
+                </div>
+
+                <div class="form-floating mb-3">
+                    <InputText type="password" @bind-Value="Input.ConfirmPassword" class="form-control" id="confirmPassword" placeholder="confirm password" />
+                    <label for="confirmPassword">Подтвердите пароль</label>
+                    <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Зарегистрироваться</button>
+            </EditForm>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger mt-3">@errorMessage</div>
+            }
+
+            <div class="mt-3 text-center">
+                <a href="/identity/login">Уже есть аккаунт? Войти</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RegisterInput Input { get; set; } = new();
+    private string? errorMessage;
+
+    private async Task HandleRegister()
+    {
+        errorMessage = null;
+
+        var user = new AnimeService.Core.Entities.AppUser
+        {
+            UserName = Input.Email,
+            Email = Input.Email,
+            DisplayName = Input.DisplayName
+        };
+
+        var result = await UserManager.CreateAsync(user, Input.Password);
+        if (result.Succeeded)
+        {
+            await UserManager.AddToRoleAsync(user, "User");
+            await SignInManager.SignInAsync(user, isPersistent: false);
+            NavigationManager.NavigateTo("/", forceLoad: true);
+        }
+        else
+        {
+            errorMessage = string.Join(" ", result.Errors.Select(e => e.Description));
+        }
+    }
+
+    public class RegisterInput
+    {
+        [Required(ErrorMessage = "Введите отображаемое имя")]
+        [StringLength(128, ErrorMessage = "Имя не должно превышать 128 символов")]
+        public string DisplayName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Введите email")]
+        [EmailAddress(ErrorMessage = "Некорректный email")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Введите пароль")]
+        [StringLength(100, ErrorMessage = "Пароль должен быть не менее {2} символов", MinimumLength = 6)]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Подтвердите пароль")]
+        [Compare(nameof(Password), ErrorMessage = "Пароли не совпадают")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}
