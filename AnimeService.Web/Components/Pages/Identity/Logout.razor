@@ -1,19 +1,11 @@
 @page "/identity/logout"
-@rendermode InteractiveServer
-
-@inject SignInManager<AnimeService.Core.Entities.AppUser> SignInManager
-@inject NavigationManager NavigationManager
 
 <PageTitle>Выход</PageTitle>
 
-<div class="container mt-5">
-    <p>Выход из системы...</p>
+<div class="container mt-5 text-center">
+    <form method="post" action="/account/logout">
+        <p>Вы уверены, что хотите выйти?</p>
+        <button type="submit" class="btn btn-danger">Выйти</button>
+        <a href="/" class="btn btn-secondary ms-2">Отмена</a>
+    </form>
 </div>
-
-@code {
-    protected override async Task OnInitializedAsync()
-    {
-        await SignInManager.SignOutAsync();
-        NavigationManager.NavigateTo("/", forceLoad: true);
-    }
-}

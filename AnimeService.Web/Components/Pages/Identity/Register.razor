@@ -1,9 +1,4 @@
 @page "/identity/register"
-@rendermode InteractiveServer
-
-@inject UserManager<AnimeService.Core.Entities.AppUser> UserManager
-@inject SignInManager<AnimeService.Core.Entities.AppUser> SignInManager
-@inject NavigationManager NavigationManager
 
 <PageTitle>Регистрация</PageTitle>
 
@@ -11,40 +6,33 @@
     <div class="row justify-content-center">
         <div class="col-md-4">
             <h3 class="mb-4">Регистрация</h3>
-            <EditForm Model="Input" OnValidSubmit="HandleRegister" FormName="registerForm">
-                <DataAnnotationsValidator />
-                <ValidationSummary class="text-danger" />
-
+            <form method="post" action="/account/register">
                 <div class="form-floating mb-3">
-                    <InputText @bind-Value="Input.DisplayName" class="form-control" id="displayName" placeholder="Имя" />
+                    <input type="text" name="DisplayName" class="form-control" id="displayName" placeholder="Имя" value="@Input.DisplayName" required maxlength="128" />
                     <label for="displayName">Отображаемое имя</label>
-                    <ValidationMessage For="() => Input.DisplayName" class="text-danger" />
                 </div>
 
                 <div class="form-floating mb-3">
-                    <InputText @bind-Value="Input.Email" class="form-control" id="email" placeholder="name@example.com" />
+                    <input type="email" name="Email" class="form-control" id="email" placeholder="name@example.com" value="@Input.Email" required />
                     <label for="email">Email</label>
-                    <ValidationMessage For="() => Input.Email" class="text-danger" />
                 </div>
 
                 <div class="form-floating mb-3">
-                    <InputText type="password" @bind-Value="Input.Password" class="form-control" id="password" placeholder="password" />
+                    <input type="password" name="Password" class="form-control" id="password" placeholder="password" required minlength="6" />
                     <label for="password">Пароль</label>
-                    <ValidationMessage For="() => Input.Password" class="text-danger" />
                 </div>
 
                 <div class="form-floating mb-3">
-                    <InputText type="password" @bind-Value="Input.ConfirmPassword" class="form-control" id="confirmPassword" placeholder="confirm password" />
+                    <input type="password" name="ConfirmPassword" class="form-control" id="confirmPassword" placeholder="confirm password" required />
                     <label for="confirmPassword">Подтвердите пароль</label>
-                    <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100">Зарегистрироваться</button>
-            </EditForm>
+            </form>
 
-            @if (!string.IsNullOrEmpty(errorMessage))
+            @if (!string.IsNullOrEmpty(ErrorMessage))
             {
-                <div class="alert alert-danger mt-3">@errorMessage</div>
+                <div class="alert alert-danger mt-3">@ErrorMessage</div>
             }
 
             <div class="mt-3 text-center">
@@ -55,49 +43,26 @@
 </div>
 
 @code {
-    private RegisterInput Input { get; set; } = new();
-    private string? errorMessage;
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
 
-    private async Task HandleRegister()
+    [SupplyParameterFromQuery]
+    public string? Email { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? DisplayName { get; set; }
+
+    private string? ErrorMessage => Error;
+
+    private RegisterInput Input => new()
     {
-        errorMessage = null;
-
-        var user = new AnimeService.Core.Entities.AppUser
-        {
-            UserName = Input.Email,
-            Email = Input.Email,
-            DisplayName = Input.DisplayName
-        };
-
-        var result = await UserManager.CreateAsync(user, Input.Password);
-        if (result.Succeeded)
-        {
-            await UserManager.AddToRoleAsync(user, "User");
-            await SignInManager.SignInAsync(user, isPersistent: false);
-            NavigationManager.NavigateTo("/", forceLoad: true);
-        }
-        else
-        {
-            errorMessage = string.Join(" ", result.Errors.Select(e => e.Description));
-        }
-    }
+        DisplayName = DisplayName ?? "",
+        Email = Email ?? ""
+    };
 
     public class RegisterInput
     {
-        [Required(ErrorMessage = "Введите отображаемое имя")]
-        [StringLength(128, ErrorMessage = "Имя не должно превышать 128 символов")]
         public string DisplayName { get; set; } = string.Empty;
-
-        [Required(ErrorMessage = "Введите email")]
-        [EmailAddress(ErrorMessage = "Некорректный email")]
         public string Email { get; set; } = string.Empty;
-
-        [Required(ErrorMessage = "Введите пароль")]
-        [StringLength(100, ErrorMessage = "Пароль должен быть не менее {2} символов", MinimumLength = 6)]
-        public string Password { get; set; } = string.Empty;
-
-        [Required(ErrorMessage = "Подтвердите пароль")]
-        [Compare(nameof(Password), ErrorMessage = "Пароли не совпадают")]
-        public string ConfirmPassword { get; set; } = string.Empty;
     }
 }

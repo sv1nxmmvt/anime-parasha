@@ -36,7 +36,11 @@
                                         <li><hr class="dropdown-divider"></li>
                                     </Authorized>
                                 </AuthorizeView>
-                                <li><a class="dropdown-item" href="/identity/logout">Выйти</a></li>
+                                <li>
+                                    <form method="post" action="/account/logout" class="dropdown-item m-0 p-0">
+                                        <button type="submit" class="dropdown-item">Выйти</button>
+                                    </form>
+                                </li>
                             </ul>
                         </div>
                     </Authorized>
