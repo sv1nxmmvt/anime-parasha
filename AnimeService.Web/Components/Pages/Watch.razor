@@ -1,14 +1,107 @@
 @page "/watch/{episodeId:int}"
+@using AnimeService.Core.Interfaces
+@using AnimeService.Core.Entities
+@using AnimeService.Core.Enums
+@inject IEpisodeService EpisodeService
+@inject NavigationManager NavigationManager
 
-<PageTitle>Просмотр</PageTitle>
+<PageTitle>Просмотр — @GetPageTitle()</PageTitle>
 
 <div class="container mt-4">
-    <h3>Страница просмотра</h3>
-    <p class="text-muted">ID эпизода: @EpisodeId</p>
-    <p>Здесь будет видеоплеер, навигация по эпизодам и информация о текущей серии.</p>
+    @if (episode == null)
+    {
+        <p class="text-muted">Загрузка...</p>
+    }
+    else
+    {
+        <div class="ratio ratio-16x9 mb-3">
+            <video controls autoplay>
+                <source src="/api/video/@episode.Id" type="video/mp4" />
+                Ваш браузер не поддерживает видео.
+            </video>
+        </div>
+
+        <div class="mb-4">
+            <h4>
+                <a href="/anime/@episode.AnimeTitleId" class="text-decoration-none">@episode.AnimeTitle.Title</a>
+            </h4>
+            @if (episode.Season != null)
+            {
+                <p class="text-muted mb-1">
+                    Сезон @episode.Season.Number
+                    @if (!string.IsNullOrEmpty(episode.Season.Name))
+                    {
+                        <span> — @episode.Season.Name</span>
+                    }
+                </p>
+            }
+            <p class="mb-1">
+                @if (episode.Number.HasValue)
+                {
+                    <span class="badge bg-secondary me-2">№@episode.Number</span>
+                }
+                @if (!string.IsNullOrEmpty(episode.Name))
+                {
+                    <span>@episode.Name</span>
+                }
+            </p>
+        </div>
+
+        <div class="d-flex gap-2 mb-4">
+            @if (previousEpisode != null)
+            {
+                <a href="/watch/@previousEpisode.Id" class="btn btn-outline-primary">
+                    <i class="bi bi-arrow-left"></i> Предыдущий эпизод
+                </a>
+            }
+            @if (nextEpisode != null)
+            {
+                <a href="/watch/@nextEpisode.Id" class="btn btn-outline-primary">
+                    Следующий эпизод <i class="bi bi-arrow-right"></i>
+                </a>
+            }
+            <a href="/anime/@episode.AnimeTitleId" class="btn btn-outline-secondary">К странице тайтла</a>
+        </div>
+    }
 </div>
 
 @code {
     [Parameter]
     public int EpisodeId { get; set; }
+
+    private Episode? episode;
+    private Episode? previousEpisode;
+    private Episode? nextEpisode;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEpisode();
+    }
+
+    private async Task LoadEpisode()
+    {
+        episode = await EpisodeService.GetByIdWithRelationsAsync(EpisodeId);
+        if (episode == null)
+        {
+            NavigationManager.NavigateTo("/not-found");
+            return;
+        }
+
+        previousEpisode = await EpisodeService.GetPreviousAsync(EpisodeId);
+        nextEpisode = await EpisodeService.GetNextAsync(EpisodeId);
+    }
+
+    private string GetPageTitle()
+    {
+        if (episode == null)
+            return "Загрузка";
+        var parts = new List<string> { episode.AnimeTitle.Title };
+        if (episode.Season != null)
+            parts.Add($"С{episode.Season.Number}");
+        if (episode.Number.HasValue)
+            parts.Add($"E{episode.Number}");
+        if (!string.IsNullOrEmpty(episode.Name))
+            parts.Add(episode.Name);
+        return string.Join(" — ", parts);
+    }
 }

@@ -40,6 +40,74 @@ public class AnimeTitleService : IAnimeTitleService
             .FirstOrDefaultAsync(t => t.Id == id);
     }
 
+    public async Task<AnimeTitle?> GetByIdWithDetailsAsync(int id)
+    {
+        return await _context.AnimeTitles
+            .Include(t => t.Genres)
+            .Include(t => t.Seasons)
+            .ThenInclude(s => s.Episodes)
+            .Include(t => t.Episodes)
+            .Include(t => t.Comments)
+            .ThenInclude(c => c.User)
+            .FirstOrDefaultAsync(t => t.Id == id);
+    }
+
+    public async Task<(IReadOnlyList<AnimeTitle> Items, int TotalCount)> GetCatalogAsync(int page, int pageSize, List<int>? genreIds, AnimeTitleType? type)
+    {
+        var query = _context.AnimeTitles
+            .Include(t => t.Genres)
+            .AsQueryable();
+
+        if (type.HasValue)
+            query = query.Where(t => t.Type == type.Value);
+
+        if (genreIds != null && genreIds.Count > 0)
+            query = query.Where(t => t.Genres.Any(g => genreIds.Contains(g.Id)));
+
+        var totalCount = await query.CountAsync();
+
+        var items = await query
+            .OrderByDescending(t => t.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<AnimeTitle>> GetNewestAsync(int count)
+    {
+        return await _context.AnimeTitles
+            .Include(t => t.Genres)
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(count)
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<AnimeTitle>> GetMostLikedAsync(int count)
+    {
+        return await _context.AnimeTitles
+            .Include(t => t.Genres)
+            .OrderByDescending(t => t.Likes.Count)
+            .Take(count)
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<AnimeTitle>> GetByGenreAsync(int genreId, int count)
+    {
+        return await _context.AnimeTitles
+            .Include(t => t.Genres)
+            .Where(t => t.Genres.Any(g => g.Id == genreId))
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(count)
+            .ToListAsync();
+    }
+
+    public async Task<int> GetLikesCountAsync(int id)
+    {
+        return await _context.Likes.CountAsync(l => l.AnimeTitleId == id);
+    }
+
     public async Task<(bool Success, string Error, int? Id)> CreateAsync(string title, string? titleOriginal, string description, AnimeTitleType type, int releaseYear, List<int> genreIds, string? posterPath)
     {
         if (string.IsNullOrWhiteSpace(title))

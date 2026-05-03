@@ -36,6 +36,58 @@ public class EpisodeService : IEpisodeService
         return await _context.Episodes.FindAsync(id);
     }
 
+    public async Task<Episode?> GetByIdWithRelationsAsync(int id)
+    {
+        return await _context.Episodes
+            .Include(e => e.AnimeTitle)
+            .Include(e => e.Season)
+            .FirstOrDefaultAsync(e => e.Id == id);
+    }
+
+    public async Task<Episode?> GetPreviousAsync(int episodeId)
+    {
+        var current = await _context.Episodes.FindAsync(episodeId);
+        if (current == null)
+            return null;
+
+        if (current.SeasonId.HasValue)
+        {
+            return await _context.Episodes
+                .Where(e => e.SeasonId == current.SeasonId && e.Number < current.Number)
+                .OrderByDescending(e => e.Number)
+                .FirstOrDefaultAsync();
+        }
+        else
+        {
+            return await _context.Episodes
+                .Where(e => e.AnimeTitleId == current.AnimeTitleId && e.Number < current.Number)
+                .OrderByDescending(e => e.Number)
+                .FirstOrDefaultAsync();
+        }
+    }
+
+    public async Task<Episode?> GetNextAsync(int episodeId)
+    {
+        var current = await _context.Episodes.FindAsync(episodeId);
+        if (current == null)
+            return null;
+
+        if (current.SeasonId.HasValue)
+        {
+            return await _context.Episodes
+                .Where(e => e.SeasonId == current.SeasonId && e.Number > current.Number)
+                .OrderBy(e => e.Number)
+                .FirstOrDefaultAsync();
+        }
+        else
+        {
+            return await _context.Episodes
+                .Where(e => e.AnimeTitleId == current.AnimeTitleId && e.Number > current.Number)
+                .OrderBy(e => e.Number)
+                .FirstOrDefaultAsync();
+        }
+    }
+
     public async Task<(bool Success, string Error)> CreateAsync(int animeTitleId, int? seasonId, int? number, string? name, string videoPath, int duration)
     {
         var title = await _context.AnimeTitles.FindAsync(animeTitleId);

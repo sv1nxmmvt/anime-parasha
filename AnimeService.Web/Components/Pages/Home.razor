@@ -1,4 +1,8 @@
-﻿@page "/"
+@page "/"
+@using AnimeService.Core.Interfaces
+@using AnimeService.Core.Entities
+@inject IAnimeTitleService AnimeTitleService
+@inject IGenreService GenreService
 
 <PageTitle>AnimeService — Главная</PageTitle>
 
@@ -12,8 +16,98 @@
     </div>
 
     <h3 class="mb-3">Новинки</h3>
-    <p class="text-muted">Здесь будут последние добавленные тайтлы.</p>
+    @if (newest == null)
+    {
+        <p class="text-muted">Загрузка...</p>
+    }
+    else if (newest.Count == 0)
+    {
+        <p class="text-muted">Пока нет новинок.</p>
+    }
+    else
+    {
+        <div class="row row-cols-2 row-cols-md-4 row-cols-lg-4 g-3 mb-5">
+            @foreach (var title in newest)
+            {
+                <div class="col">
+                    <AnimeService.Web.Components.Shared.AnimeCard Title="@title" />
+                </div>
+            }
+        </div>
+    }
 
-    <h3 class="mb-3 mt-5">Популярное</h3>
-    <p class="text-muted">Здесь будут самые залайканные тайтлы.</p>
+    <h3 class="mb-3">Популярное</h3>
+    @if (mostLiked == null)
+    {
+        <p class="text-muted">Загрузка...</p>
+    }
+    else if (mostLiked.Count == 0)
+    {
+        <p class="text-muted">Пока нет популярных тайтлов.</p>
+    }
+    else
+    {
+        <div class="row row-cols-2 row-cols-md-4 row-cols-lg-4 g-3 mb-5">
+            @foreach (var title in mostLiked)
+            {
+                <div class="col">
+                    <AnimeService.Web.Components.Shared.AnimeCard Title="@title" />
+                </div>
+            }
+        </div>
+    }
+
+    @foreach (var genreGroup in genreSections)
+    {
+        <h3 class="mb-3">@genreGroup.GenreName</h3>
+        @if (genreGroup.Titles.Count == 0)
+        {
+            <p class="text-muted">Нет тайтлов в этом жанре.</p>
+        }
+        else
+        {
+            <div class="row row-cols-2 row-cols-md-4 row-cols-lg-6 g-3 mb-5">
+                @foreach (var title in genreGroup.Titles)
+                {
+                    <div class="col">
+                        <AnimeService.Web.Components.Shared.AnimeCard Title="@title" />
+                    </div>
+                }
+            </div>
+        }
+    }
 </div>
+
+@code {
+    private IReadOnlyList<AnimeTitle>? newest;
+    private IReadOnlyList<AnimeTitle>? mostLiked;
+    private List<GenreSection> genreSections = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        newest = await AnimeTitleService.GetNewestAsync(8);
+        mostLiked = await AnimeTitleService.GetMostLikedAsync(8);
+
+        var genres = await GenreService.GetAllAsync();
+        foreach (var genre in genres)
+        {
+            var titles = await AnimeTitleService.GetByGenreAsync(genre.Id, 6);
+            if (titles.Count > 0)
+            {
+                genreSections.Add(new GenreSection
+                {
+                    GenreId = genre.Id,
+                    GenreName = genre.Name,
+                    Titles = titles
+                });
+            }
+        }
+    }
+
+    private class GenreSection
+    {
+        public int GenreId { get; set; }
+        public string GenreName { get; set; } = string.Empty;
+        public IReadOnlyList<AnimeTitle> Titles { get; set; } = new List<AnimeTitle>();
+    }
+}

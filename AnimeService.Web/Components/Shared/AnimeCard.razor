@@ -1,0 +1,41 @@
+@using AnimeService.Core.Entities
+@using AnimeService.Core.Enums
+@inject NavigationManager NavigationManager
+
+<div class="card h-100 anime-card" @onclick="NavigateToDetail" style="cursor: pointer;">
+    @if (!string.IsNullOrEmpty(Title.PosterPath))
+    {
+        <img src="@Title.PosterPath" class="card-img-top" alt="@Title.Title" style="height: 260px; object-fit: cover;" loading="lazy" />
+    }
+    else
+    {
+        <div class="card-img-top bg-secondary d-flex align-items-center justify-content-center" style="height: 260px;">
+            <span class="text-white">Нет постера</span>
+        </div>
+    }
+    <div class="card-body">
+        <h6 class="card-title text-truncate" title="@Title.Title">@Title.Title</h6>
+        <div class="d-flex gap-1 flex-wrap mb-2">
+            <span class="badge bg-@(Title.Type == AnimeTitleType.Movie ? "info" : "success")">
+                @(Title.Type == AnimeTitleType.Movie ? "Фильм" : "Сериал")
+            </span>
+            <span class="badge bg-secondary">@Title.ReleaseYear</span>
+        </div>
+        <div class="d-flex gap-1 flex-wrap">
+            @foreach (var genre in Title.Genres.Take(3))
+            {
+                <span class="badge bg-light text-dark border">@genre.Name</span>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public AnimeTitle Title { get; set; } = null!;
+
+    private void NavigateToDetail()
+    {
+        NavigationManager.NavigateTo($"/anime/{Title.Id}");
+    }
+}
