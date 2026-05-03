@@ -39,6 +39,7 @@ builder.Services.AddScoped<AnimeService.Core.Interfaces.IEpisodeService, AnimeSe
 builder.Services.AddScoped<AnimeService.Core.Interfaces.ICommentService, AnimeService.Infrastructure.Services.CommentService>();
 builder.Services.AddScoped<AnimeService.Core.Interfaces.ILikeService, AnimeService.Infrastructure.Services.LikeService>();
 builder.Services.AddScoped<AnimeService.Core.Interfaces.IWatchHistoryService, AnimeService.Infrastructure.Services.WatchHistoryService>();
+builder.Services.AddScoped<AnimeService.Core.Interfaces.IAdminService, AnimeService.Infrastructure.Services.AdminService>();
 
 var app = builder.Build();
 
@@ -71,3 +72,4 @@ app.MapRazorComponents<App>()
 app.MapControllers();
 
 app.Run();
+

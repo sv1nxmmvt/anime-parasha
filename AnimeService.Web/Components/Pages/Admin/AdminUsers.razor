@@ -1,13 +1,156 @@
 @page "/admin/users"
 @layout Layout.AdminLayout
 @attribute [Authorize(Roles = "Administrator")]
+@inject AnimeService.Core.Interfaces.IAdminService AdminService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Управление пользователями</PageTitle>
 
 <h3 class="mb-4">Управление пользователями</h3>
 
+@if (!string.IsNullOrEmpty(_message))
+{
+    <div class="alert @(_isError ? "alert-danger" : "alert-success") alert-dismissible fade show" role="alert">
+        @_message
+        <button type="button" class="btn-close" @onclick="() => _message = null"></button>
+    </div>
+}
+
 <div class="card">
+    <div class="card-header">Список пользователей</div>
     <div class="card-body">
-        <p class="text-muted">Здесь будет таблица пользователей с возможностью назначения ролей и блокировки.</p>
+        @if (_users == null)
+        {
+            <p>Загрузка...</p>
+        }
+        else if (!_users.Any())
+        {
+            <p class="text-muted">Пользователей пока нет.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Имя</th>
+                            <th>Email</th>
+                            <th>Дата регистрации</th>
+                            <th>Роль</th>
+                            <th>Статус</th>
+                            <th style="width: 280px;">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var user in _users)
+                        {
+                            <tr>
+                                <td>@user.Id[..8]...</td>
+                                <td>@user.DisplayName</td>
+                                <td>@user.Email</td>
+                                <td>@user.RegisteredAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>
+                                    @if (user.IsAdmin)
+                                    {
+                                        <span class="badge bg-danger">Администратор</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Пользователь</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (user.IsLockedOut)
+                                    {
+                                        <span class="badge bg-warning text-dark">Заблокирован</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Активен</span>
+                                    }
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm @(user.IsAdmin ? "btn-outline-danger" : "btn-outline-primary") me-1"
+                                            @onclick="() => ToggleRole(user)"
+                                            disabled="@(_isProcessing || user.Id == _currentUserId)">
+                                        @(user.IsAdmin ? "Снять админа" : "Сделать админом")
+                                    </button>
+                                    <button class="btn btn-sm @(user.IsLockedOut ? "btn-outline-success" : "btn-outline-warning")"
+                                            @onclick="() => ToggleLockout(user)"
+                                            disabled="@(_isProcessing || user.Id == _currentUserId)">
+                                        @(user.IsLockedOut ? "Разблокировать" : "Заблокировать")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     </div>
 </div>
+
+@code {
+    private List<AnimeService.Core.Dtos.UserAdminListItem>? _users;
+    private string? _currentUserId;
+    private string? _message;
+    private bool _isError;
+    private bool _isProcessing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        _currentUserId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        await LoadUsers();
+    }
+
+    private async Task LoadUsers()
+    {
+        _users = await AdminService.GetAllUsersAsync();
+    }
+
+    private async Task ToggleRole(AnimeService.Core.Dtos.UserAdminListItem user)
+    {
+        if (user.Id == _currentUserId)
+            return;
+
+        _isProcessing = true;
+        var (success, error) = await AdminService.ToggleAdminRoleAsync(user.Id);
+        _isProcessing = false;
+
+        if (success)
+        {
+            _message = user.IsAdmin ? "Роль администратора снята." : "Роль администратора назначена.";
+            _isError = false;
+            await LoadUsers();
+        }
+        else
+        {
+            _message = error;
+            _isError = true;
+        }
+    }
+
+    private async Task ToggleLockout(AnimeService.Core.Dtos.UserAdminListItem user)
+    {
+        if (user.Id == _currentUserId)
+            return;
+
+        _isProcessing = true;
+        var (success, error) = await AdminService.ToggleLockoutAsync(user.Id);
+        _isProcessing = false;
+
+        if (success)
+        {
+            _message = user.IsLockedOut ? "Пользователь разблокирован." : "Пользователь заблокирован.";
+            _isError = false;
+            await LoadUsers();
+        }
+        else
+        {
+            _message = error;
+            _isError = true;
+        }
+    }
+}

@@ -1,6 +1,7 @@
 @page "/admin"
 @layout Layout.AdminLayout
 @attribute [Authorize(Roles = "Administrator")]
+@inject AnimeService.Core.Interfaces.IAdminService AdminService
 
 <PageTitle>Админ-панель</PageTitle>
 
@@ -11,7 +12,14 @@
         <div class="card text-white bg-primary">
             <div class="card-body">
                 <h5 class="card-title">Тайтлы</h5>
-                <p class="card-text display-6">-</p>
+                @if (_stats == null)
+                {
+                    <p class="card-text">Загрузка...</p>
+                }
+                else
+                {
+                    <p class="card-text display-6">@_stats.TitlesCount</p>
+                }
             </div>
         </div>
     </div>
@@ -19,7 +27,14 @@
         <div class="card text-white bg-success">
             <div class="card-body">
                 <h5 class="card-title">Эпизоды</h5>
-                <p class="card-text display-6">-</p>
+                @if (_stats == null)
+                {
+                    <p class="card-text">Загрузка...</p>
+                }
+                else
+                {
+                    <p class="card-text display-6">@_stats.EpisodesCount</p>
+                }
             </div>
         </div>
     </div>
@@ -27,7 +42,14 @@
         <div class="card text-white bg-info">
             <div class="card-body">
                 <h5 class="card-title">Пользователи</h5>
-                <p class="card-text display-6">-</p>
+                @if (_stats == null)
+                {
+                    <p class="card-text">Загрузка...</p>
+                }
+                else
+                {
+                    <p class="card-text display-6">@_stats.UsersCount</p>
+                }
             </div>
         </div>
     </div>
@@ -35,12 +57,54 @@
         <div class="card text-white bg-warning">
             <div class="card-body">
                 <h5 class="card-title">Просмотры (7 дней)</h5>
-                <p class="card-text display-6">-</p>
+                @if (_stats == null)
+                {
+                    <p class="card-text">Загрузка...</p>
+                }
+                else
+                {
+                    <p class="card-text display-6">@_stats.ViewsLast7Days</p>
+                }
             </div>
         </div>
     </div>
 </div>
 
-<div class="mt-5">
-    <p class="text-muted">Здесь будет статистика и графики.</p>
-</div>
+@if (_dailyCounts != null && _dailyCounts.Any())
+{
+    <div class="mt-5">
+        <h5 class="mb-3">Просмотры по дням (последние 7 дней)</h5>
+        <div class="card">
+            <div class="card-body">
+                <table class="table table-sm table-striped mb-0" style="max-width: 400px;">
+                    <thead>
+                        <tr>
+                            <th>Дата</th>
+                            <th class="text-end">Количество просмотров</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var day in _dailyCounts)
+                        {
+                            <tr>
+                                <td>@day.Date.ToString("dd.MM.yyyy")</td>
+                                <td class="text-end">@day.Count</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private AnimeService.Core.Dtos.DashboardStatistics? _stats;
+    private List<AnimeService.Core.Dtos.DailyWatchCount>? _dailyCounts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _stats = await AdminService.GetDashboardStatisticsAsync();
+        _dailyCounts = await AdminService.GetWatchHistoryByDayAsync();
+    }
+}
